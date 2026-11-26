@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>나만의 D-day 카운터</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-top: #e0f2fe;
+      --bg-bottom: #f0f9ff;
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --primary: #0ea5e9;
+      --primary-dark: #0284c7;
+      --primary-soft: #e0f2fe;
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 18px 40px rgba(14, 165, 233, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background: linear-gradient(165deg, var(--bg-top) 0%, #bae6fd 35%, var(--bg-bottom) 100%);
+      color: var(--text-main);
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      min-height: 100dvh;
+      position: relative;
+    }
+
+    /* 눈 내리는 캔버스 */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+    }
+
+    /* 메인 위젯 컨테이너 */
+    .widget-container {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 2;
+    }
+
+    /* 애플 위젯 스타일 카드 */
+    .widget-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 28px;
+      padding: 22px 20px;
+      box-shadow: var(--shadow);
+      transition: transform 0.2s ease;
+    }
+
+    /* 상단 헤더 영역 */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      letter-spacing: -0.02em;
+    }
+
+    .edit-btn {
+      border: none;
+      background: #f1f5f9;
+      color: #334155;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .edit-btn:active {
+      transform: scale(0.96);
+      background: #e2e8f0;
+    }
+
+    /* 제목 및 목표 날짜 */
+    .title-area {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .dday-title {
+      font-size: clamp(22px, 6vw, 28px);
+      font-weight: 800;
+      color: var(--text-main);
+      letter-spacing: -0.03em;
+      word-break: keep-all;
+      line-height: 1.25;
+    }
+
+    .target-date-text {
+      margin-top: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-sub);
+    }
+
+    /* 메인 D-Day 숫자 박스 */
+    .dday-hero {
+      background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+      border-radius: 22px;
+      padding: 22px 16px;
+      text-align: center;
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.25);
+      margin-bottom: 16px;
+    }
+
+    .dday-hero.celebrate {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 50%, #38bdf8 100%);
+      animation: pulseGlow 2.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 10px 26px rgba(14, 165, 233, 0.3); }
+      50% { box-shadow: 0 14px 34px rgba(37, 99, 235, 0.48); }
+    }
+
+    .dday-number {
+      font-size: clamp(44px, 12vw, 60px);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .celebrate-msg {
+      display: none;
+      margin-top: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    /* 실시간 시·분·초 그리드 */
+    .time-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .time-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 14px 8px;
+      text-align: center;
+    }
+
+    .time-value {
+      font-size: clamp(24px, 7vw, 32px);
+      font-weight: 800;
+      color: var(--primary-dark);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .time-label {
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    /* 진행률 게이지 카드 */
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .progress-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .progress-percent {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--primary-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 16px;
+      background: #e0f2fe;
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #7dd3fc 0%, #0ea5e9 55%, #0284c7 100%);
+      border-radius: 999px;
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .progress-dates {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 9px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-sub);
+    }
+
+    /* 수정 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 30;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      border-radius: 26px;
+      padding: 24px 20px;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+      animation: popUp 0.2s ease-out;
+    }
+
+    @keyframes popUp {
+      from { opacity: 0; transform: translateY(12px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 16px;
+      color: var(--text-main);
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 15px;
+      color: var(--text-main);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .form-input:focus {
+      border-color: var(--primary);
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn-cancel, .btn-save {
+      padding: 12px;
+      border: none;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-cancel {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    .btn-save {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-reset-link {
+      display: block;
+      width: 100%;
+      margin-top: 10px;
+      background: none;
+      border: none;
+      color: var(--text-sub);
+      font-family: inherit;
+      font-size: 12px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snow-canvas"></canvas>
+
+  <main class="widget-container">
+    <!-- 메인 카운트다운 위젯 카드 -->
+    <section class="widget-card">
+      <div class="top-bar">
+        <span class="badge">☁️ MY D-DAY WIDGET</span>
+        <button type="button" class="edit-btn" onclick="openModal()">✏️ 수정</button>
+      </div>
+
+      <div class="title-area">
+        <h1 class="dday-title" id="display-title">크리스마스 이브</h1>
+        <p class="target-date-text" id="display-target-date">2026년 12월 24일 (목)</p>
+      </div>
+
+      <div class="dday-hero" id="dday-hero">
+        <div class="dday-number" id="dday-count">D-28</div>
+        <div class="celebrate-msg" id="celebrate-msg">🎉 드디어 디데이 당일이에요! 축하합니다! ❄️</div>
+      </div>
+
+      <div class="time-grid">
+        <div class="time-box">
+          <div class="time-value" id="hours">00</div>
+          <div class="time-label">시간</div>
+        </div>
+        <div class="time-box">
+          <div class="time-value" id="minutes">00</div>
+          <div class="time-label">분</div>
+        </div>
+        <div class="time-box">
+          <div class="time-value" id="seconds">00</div>
+          <div class="time-label">초</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 진행률 게이지 위젯 카드 -->
+    <section class="widget-card">
+      <div class="progress-header">
+        <span class="progress-title">목표 달성 진행률</span>
+        <span class="progress-percent" id="progress-percent">0.0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <div class="progress-dates">
+        <span id="start-date-label">시작 2026.11.26</span>
+        <span id="end-date-label">목표 2026.12.24</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- 제목 및 날짜 수정 모달 -->
+  <div class="modal-backdrop" id="edit-modal">
+    <div class="modal-card">
+      <h2 class="modal-title">디데이 설정 수정</h2>
+      <div class="form-group">
+        <label class="form-label" for="input-title">디데이 제목</label>
+        <input type="text" id="input-title" class="form-input" maxlength="24" placeholder="예: 크리스마스 이브" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="input-date">목표 날짜</label>
+        <input type="date" id="input-date" class="form-input" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" onclick="closeModal()">취소</button>
+        <button type="button" class="btn-save" onclick="saveSettings()">저장하기</button>
+      </div>
+      <button type="button" class="btn-reset-link" onclick="resetDefault()">기본값(크리스마스 이브)으로 되돌리기</button>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_TITLE = "크리스마스 이브";
+    const DEFAULT_TARGET_DATE = "2026-12-24";
+    const DEFAULT_START_DATE = "2026-11-26";
+    const STORAGE_KEY = "my_dday_widget_v1";
+
+    let state = {
+      title: DEFAULT_TITLE,
+      targetDate: DEFAULT_TARGET_DATE,
+      startDate: DEFAULT_START_DATE
+    };
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.title && parsed.targetDate) {
+            state = {
+              title: parsed.title,
+              targetDate: parsed.targetDate,
+              startDate: parsed.startDate || DEFAULT_START_DATE
+            };
+          }
+        }
+      } catch (e) {
+        // localStorage 접근 제한 환경 대비 기본값 유지
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function parseLocalDate(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      return new Date(y, m - 1, d, 0, 0, 0, 0);
+    }
+
+    function formatDateKorean(dateStr) {
+      const date = parseLocalDate(dateStr);
+      const days = ["일", "월", "화", "수", "목", "금", "토"];
+      const y = date.getFullYear();
+      const m = date.getMonth() + 1;
+      const d = date.getDate();
+      const w = days[date.getDay()];
+      return `${y}년 ${m}월 ${d}일 (${w})`;
+    }
+
+    function formatDateDot(dateStr) {
+      return dateStr.replace(/-/g, ".");
+    }
+
+    function padZero(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    // 눈 내리는 애니메이션 컨트롤러
+    let snowRunning = false;
+    let snowAnimId = null;
+
+    function startSnow() {
+      if (snowRunning) return;
+      snowRunning = true;
+      const canvas = document.getElementById("snow-canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.style.display = "block";
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      const flakes = Array.from({ length: 75 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 3.5 + 1.5,
+        speedY: Math.random() * 1.4 + 0.6,
+        speedX: Math.random() * 0.8 - 0.4,
+        opacity: Math.random() * 0.6 + 0.35
+      }));
+
+      function draw() {
+        if (!snowRunning) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const f of flakes) {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+          ctx.fill();
+
+          f.y += f.speedY;
+          f.x += f.speedX;
+
+          if (f.y > canvas.height) {
+            f.y = -5;
+            f.x = Math.random() * canvas.width;
+          }
+          if (f.x > canvas.width) f.x = 0;
+          if (f.x < 0) f.x = canvas.width;
+        }
+        snowAnimId = requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    function stopSnow() {
+      if (!snowRunning) return;
+      snowRunning = false;
+      if (snowAnimId) cancelAnimationFrame(snowAnimId);
+      const canvas = document.getElementById("snow-canvas");
+      canvas.style.display = "none";
+    }
+
+    function updateCounter() {
+      const now = new Date();
+      const target = parseLocalDate(state.targetDate);
+      const start = parseLocalDate(state.startDate);
+
+      // 오늘 0시 기준 날짜 차이 계산
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const diffDays = Math.round((target - todayMidnight) / msPerDay);
+
+      const ddayEl = document.getElementById("dday-count");
+      const heroEl = document.getElementById("dday-hero");
+      const msgEl = document.getElementById("celebrate-msg");
+
+      document.getElementById("display-title").textContent = state.title;
+      document.getElementById("display-target-date").textContent = formatDateKorean(state.targetDate);
+      document.getElementById("start-date-label").textContent = `시작 ${formatDateDot(state.startDate)}`;
+      document.getElementById("end-date-label").textContent = `목표 ${formatDateDot(state.targetDate)}`;
+
+      let diffMs = target - now;
+
+      if (diffDays === 0) {
+        // 디데이 당일
+        ddayEl.textContent = "D-DAY";
+        heroEl.classList.add("celebrate");
+        msgEl.style.display = "inline-block";
+        document.getElementById("hours").textContent = "00";
+        document.getElementById("minutes").textContent = "00";
+        document.getElementById("seconds").textContent = "00";
+        startSnow();
+      } else if (diffDays > 0) {
+        // 디데이 전
+        ddayEl.textContent = `D-${diffDays}`;
+        heroEl.classList.remove("celebrate");
+        msgEl.style.display = "none";
+        stopSnow();
+
+        const totalSeconds = Math.max(0, Math.floor(diffMs / 1000));
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        document.getElementById("hours").textContent = padZero(hours);
+        document.getElementById("minutes").textContent = padZero(minutes);
+        document.getElementById("seconds").textContent = padZero(seconds);
+      } else {
+        // 디데이 지난 후
+        ddayEl.textContent = `D+${Math.abs(diffDays)}`;
+        heroEl.classList.remove("celebrate");
+        msgEl.style.display = "none";
+        stopSnow();
+
+        document.getElementById("hours").textContent = "00";
+        document.getElementById("minutes").textContent = "00";
+        document.getElementById("seconds").textContent = "00";
+      }
+
+      // 진행률 계산 (시작일 0시 ~ 목표일 0시 기준)
+      const totalSpan = target - start;
+      let percent = 0;
+
+      if (diffDays <= 0 || totalSpan <= 0) {
+        percent = 100;
+      } else {
+        const elapsed = now - start;
+        percent = Math.min(100, Math.max(0, (elapsed / totalSpan) * 100));
+      }
+
+      document.getElementById("progress-percent").textContent = `${percent.toFixed(1)}%`;
+      document.getElementById("progress-fill").style.width = `${percent}%`;
+    }
+
+    function openModal() {
+      document.getElementById("input-title").value = state.title;
+      document.getElementById("input-date").value = state.targetDate;
+      document.getElementById("edit-modal").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("edit-modal").classList.remove("open");
+    }
+
+    function saveSettings() {
+      const newTitle = document.getElementById("input-title").value.trim();
+      const newDate = document.getElementById("input-date").value;
+
+      if (!newTitle) {
+        alert("디데이 제목을 입력해주세요.");
+        return;
+      }
+      if (!newDate) {
+        alert("목표 날짜를 선택해주세요.");
+        return;
+      }
+
+      // 날짜를 새로 수정하면 시작일도 오늘 날짜로 갱신
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${padZero(now.getMonth() + 1)}-${padZero(now.getDate())}`;
+
+      state.title = newTitle;
+      if (state.targetDate !== newDate) {
+        state.startDate = todayStr;
+      }
+      state.targetDate = newDate;
+
+      persistState();
+      updateCounter();
+      closeModal();
+    }
+
+    function resetDefault() {
+      state = {
+        title: DEFAULT_TITLE,
+        targetDate: DEFAULT_TARGET_DATE,
+        startDate: DEFAULT_START_DATE
+      };
+      persistState();
+      updateCounter();
+      closeModal();
+    }
+
+    // 모달 바깥 클릭 시 닫기
+    document.getElementById("edit-modal").addEventListener("click", function (e) {
+      if (e.target === this) closeModal();
+    });
+
+    loadState();
+    updateCounter();
+    setInterval(updateCounter, 1000);
+  </script>
+</body>
+</html>
